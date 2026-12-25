@@ -1,18 +1,271 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบทะเบียนคนไข้</title>
+  <style>
+    body { font-family: sans-serif; background: #f4f6f9; margin: 0; padding: 15px 15px 80px; color: #333; }
+    .card { background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); max-width: 480px; margin: 0 auto 15px; }
+    h2, h3 { margin-top: 0; color: #1a73e8; text-align: center; }
+    input, select, button { width: 100%; padding: 12px; margin: 6px 0 12px; border-radius: 8px; box-sizing: border-box; font-size: 16px; }
+    input, select { border: 1px solid #ccc; background: #fff; }
+    button { background: #1a73e8; color: #fff; border: none; font-weight: bold; cursor: pointer; }
+    button.secondary { background: #34a853; }
+    button.cancel { background: #ea4335; }
+    .hidden { display: none !important; }
+    .result-item { border: 1px solid #e0e0e0; border-radius: 8px; padding: 12px; margin-top: 10px; background: #fafafa; }
+    .id-badge { display: inline-block; background: #1a73e8; color: #fff; padding: 3px 8px; border-radius: 6px; font-weight: bold; margin-bottom: 5px; }
+    .confirm-box { background: #e8f0fe; border: 2px solid #1a73e8; padding: 15px; border-radius: 10px; margin-top: 10px; }
+    .dob-group { display: flex; gap: 8px; }
+    .dob-group select { flex: 1; padding: 12px 6px; }
+    .status-bar { font-size: 12px; color: #666; text-align: center; margin-bottom: 10px; }
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: #fff; border-top: 1px solid #ddd;
+      display: flex; box-shadow: 0 -2px 6px rgba(0,0,0,0.08); z-index: 100;
+    }
+    .nav-btn {
+      flex: 1; background: none; color: #666; border: none;
+      margin: 0; padding: 14px 10px; border-radius: 0; font-size: 16px; font-weight: bold;
+    }
+    .nav-btn.active { color: #1a73e8; border-top: 3px solid #1a73e8; background: #f0f6ff; }
+  </style>
+</head>
+<body>
 
-// Import the functions you need from the SDKs you need
-import { initializeApp } from "firebase/app";
-// TODO: Add SDKs for Firebase products that you want to use
-// https://firebase.google.com/docs/web/setup#available-libraries
+  <!-- หน้า Login -->
+  <div id="loginBox" class="card">
+    <h2>เข้าสู่ระบบทะเบียนคนไข้</h2>
+    <input type="email" id="email" placeholder="อีเมล (ที่สร้างใน Firebase)">
+    <input type="password" id="pass" placeholder="รหัสผ่าน">
+    <button id="btnLogin">เข้าสู่ระบบ</button>
+    <div id="loginMsg" style="color:red; text-align:center;"></div>
+  </div>
 
-// Your web app's Firebase configuration
-const firebaseConfig = {
-  apiKey: "AIzaSyDyZdvZRbE06VwjQpvinbWCCUrQoPRhj7o",
-  authDomain: "songta-one.firebaseapp.com",
-  projectId: "songta-one",
-  storageBucket: "songta-one.firebasestorage.app",
-  messagingSenderId: "965389915152",
-  appId: "1:965389915152:web:0610440cbef78dae7ee695"
-};
+  <!-- หน้าใช้งานหลัก -->
+  <div id="mainApp" class="hidden">
+    <div id="statusBar" class="status-bar">กำลังโหลดข้อมูล...</div>
 
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
+    <!-- หน้า 1: ค้นหา -->
+    <div id="pageSearch" class="card">
+      <h3>🔍 ค้นหารหัสคนไข้</h3>
+      <input type="text" id="searchKey" placeholder="พิมพ์ชื่อ หรือ นามสกุลบางส่วน...">
+      <button id="btnSearch">ค้นหา</button>
+      <div id="searchResults"></div>
+    </div>
+
+    <!-- หน้า 2: เพิ่มรายชื่อ -->
+    <div id="pageAdd" class="card hidden">
+      <h3>➕ เพิ่มรายชื่อคนไข้ใหม่</h3>
+      <select id="prefix">
+        <option value="นาย">นาย</option>
+        <option value="นาง">นาง</option>
+        <option value="นางสาว">นางสาว</option>
+        <option value="ด.ช.">ด.ช.</option>
+        <option value="ด.ญ.">ด.ญ.</option>
+      </select>
+      <input type="text" id="fname" placeholder="ชื่อ">
+      <input type="text" id="lname" placeholder="นามสกุล">
+      <label style="font-size:14px; color:#555;">วันเดือนปีเกิด (พ.ศ.):</label>
+      <div class="dob-group">
+        <select id="dobDay"><option value="">วัน</option></select>
+        <select id="dobMonth"><option value="">เดือน</option></select>
+        <select id="dobYear"><option value="">ปี พ.ศ.</option></select>
+      </div>
+      <button class="secondary" id="btnPrepareAdd">สร้างรหัสและตรวจสอบ</button>
+
+      <div id="confirmBox" class="confirm-box hidden">
+        <div id="confirmDetail" style="margin-bottom:10px; line-height:1.6;"></div>
+        <button class="secondary" id="btnConfirmSave">ยืนยันบันทึกข้อมูล</button>
+        <button class="cancel" id="btnCancelSave">ยกเลิก</button>
+      </div>
+    </div>
+
+    <!-- เมนูด้านล่าง -->
+    <div class="bottom-nav">
+      <button id="btnNavSearch" class="nav-btn active">🔍 ค้นหา</button>
+      <button id="btnNavAdd" class="nav-btn">➕ เพิ่มรายชื่อ</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { initializeFirestore, persistentLocalCache, collection, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // === วาง firebaseConfig ของคุณแทนที่ด้านล่างนี้ ===
+    const firebaseConfig = {
+    apiKey: "AIzaSyDyZdvZRbE06VwjQpvinbWCCUrQoPRhj7o",
+    authDomain: "songta-one.firebaseapp.com",
+    projectId: "songta-one",
+    storageBucket: "songta-one.firebasestorage.app",
+    messagingSenderId: "965389915152",
+    appId: "1:965389915152:web:0610440cbef78dae7ee695"
+    };
+    // ==============================================
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = initializeFirestore(app, { localCache: persistentLocalCache() });
+
+    const THAI_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+    let patientsCache = [];
+
+    // สร้างตัวเลือกวันเกิด พ.ศ.
+    const monthSel = document.getElementById('dobMonth');
+    THAI_MONTHS.forEach((m, idx) => monthSel.innerHTML += `<option value="${idx}">${m}</option>`);
+    const yearSel = document.getElementById('dobYear');
+    const currentBE = new Date().getFullYear() + 543;
+    for (let y = currentBE; y >= currentBE - 120; y--) yearSel.innerHTML += `<option value="${y}">${y}</option>`;
+
+    function updateDays() {
+      const daySel = document.getElementById('dobDay');
+      const prev = daySel.value;
+      const m = monthSel.value;
+      const yBE = yearSel.value;
+      const maxDays = m !== "" ? new Date(yBE ? parseInt(yBE) - 543 : 2024, parseInt(m) + 1, 0).getDate() : 31;
+      let html = '<option value="">วัน</option>';
+      for (let d = 1; d <= maxDays; d++) html += `<option value="${d}">${d}</option>`;
+      daySel.innerHTML = html;
+      if (prev && parseInt(prev) <= maxDays) daySel.value = prev;
+    }
+    monthSel.onchange = updateDays;
+    yearSel.onchange = updateDays;
+    updateDays();
+
+    function getSelectedDob() {
+      const d = document.getElementById('dobDay').value;
+      const m = monthSel.value;
+      const y = yearSel.value;
+      return (!d || m === "" || !y) ? "" : `${d} ${THAI_MONTHS[parseInt(m)]} ${y}`;
+    }
+
+    function calculateAge(dobStr) {
+      const parts = (dobStr || "").trim().split(/\s+/);
+      if (parts.length !== 3) return "-";
+      const day = parseInt(parts[0]), mIdx = THAI_MONTHS.indexOf(parts[1]), yAD = parseInt(parts[2]) - 543;
+      if (isNaN(day) || mIdx === -1 || isNaN(yAD)) return "-";
+      const today = new Date();
+      let age = today.getFullYear() - yAD;
+      if (today.getMonth() < mIdx || (today.getMonth() === mIdx && today.getDate() < day)) age--;
+      return age >= 0 ? `${age} ปี` : "-";
+    }
+
+    function getNextId() {
+      let maxNum = 0;
+      patientsCache.forEach(p => {
+        const num = parseInt((p.id || "").replace(/\D/g, ''), 10) || 0;
+        if (num > maxNum) maxNum = num;
+      });
+      return "HN" + String(maxNum + 1).padStart(4, '0');
+    }
+
+    // ตรวจสอบสถานะ Login และซิงค์ข้อมูล (รองรับออฟไลน์)
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        document.getElementById('loginBox').classList.add('hidden');
+        document.getElementById('mainApp').classList.remove('hidden');
+        onSnapshot(collection(db, "patients"), (snap) => {
+          patientsCache = snap.docs.map(doc => doc.data());
+          document.getElementById('statusBar').innerText = `พร้อมใช้งาน (ข้อมูลในระบบ ${patientsCache.length} รายชื่อ)`;
+        });
+      } else {
+        document.getElementById('loginBox').classList.remove('hidden');
+        document.getElementById('mainApp').classList.add('hidden');
+      }
+    });
+
+    // ปุ่ม Login
+    document.getElementById('btnLogin').onclick = async () => {
+      const email = document.getElementById('email').value.trim();
+      const pass = document.getElementById('pass').value;
+      const msg = document.getElementById('loginMsg');
+      msg.innerText = "กำลังตรวจสอบ...";
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+        msg.innerText = "";
+      } catch (e) {
+        msg.innerText = "อีเมลหรือรหัสผ่านไม่ถูกต้อง";
+      }
+    };
+
+    // สลับหน้า
+    function switchPage(page) {
+      const isSearch = (page === 'search');
+      document.getElementById('pageSearch').classList.toggle('hidden', !isSearch);
+      document.getElementById('pageAdd').classList.toggle('hidden', isSearch);
+      document.getElementById('btnNavSearch').classList.toggle('active', isSearch);
+      document.getElementById('btnNavAdd').classList.toggle('active', !isSearch);
+    }
+    document.getElementById('btnNavSearch').onclick = () => switchPage('search');
+    document.getElementById('btnNavAdd').onclick = () => switchPage('add');
+
+    // ค้นหา
+    document.getElementById('btnSearch').onclick = () => {
+      const key = document.getElementById('searchKey').value.trim().toLowerCase();
+      const box = document.getElementById('searchResults');
+      if (!key) return;
+      const list = patientsCache.filter(p =>
+        (p.fname || "").toLowerCase().includes(key) || (p.lname || "").toLowerCase().includes(key)
+      ).slice(0, 50);
+
+      if (list.length === 0) {
+        box.innerHTML = "<p style='text-align:center; color:#888;'>ไม่พบข้อมูล</p>";
+        return;
+      }
+      box.innerHTML = list.map(p => `
+        <div class="result-item">
+          <div class="id-badge">${p.id}</div><br>
+          <b>ชื่อ-สกุล:</b> ${p.prefix || ""}${p.fname} ${p.lname}<br>
+          <b>วันเกิด:</b> ${p.dob} (อายุ ${calculateAge(p.dob)})
+        </div>
+      `).join('');
+    };
+
+    // เตรียมเพิ่มข้อมูล
+    document.getElementById('btnPrepareAdd').onclick = () => {
+      const prefix = document.getElementById('prefix').value;
+      const f = document.getElementById('fname').value.trim();
+      const l = document.getElementById('lname').value.trim();
+      const d = getSelectedDob();
+      if (!f || !l || !d) { alert("กรุณากรอกข้อมูลและเลือกวันเดือนปีเกิดให้ครบทุกช่อง"); return; }
+
+      const nextId = getNextId();
+      document.getElementById('confirmDetail').innerHTML = `
+        <b>รหัสที่จะได้รับ:</b> <span style="color:#1a73e8; font-size:18px;">${nextId}</span><br>
+        <b>ชื่อ-สกุล:</b> ${prefix}${f} ${l}<br>
+        <b>วันเดือนปีเกิด:</b> ${d}
+      `;
+      document.getElementById('confirmBox').classList.remove('hidden');
+    };
+
+    // ยืนยันบันทึก
+    document.getElementById('btnConfirmSave').onclick = async () => {
+      const prefix = document.getElementById('prefix').value;
+      const fname = document.getElementById('fname').value.trim();
+      const lname = document.getElementById('lname').value.trim();
+      const dob = getSelectedDob();
+      const id = getNextId();
+
+      document.getElementById('confirmDetail').innerText = "กำลังบันทึก...";
+      try {
+        await addDoc(collection(db, "patients"), { id, prefix, fname, lname, dob });
+        alert("บันทึกสำเร็จ! รหัสคนไข้คือ " + id);
+        document.getElementById('fname').value = "";
+        document.getElementById('lname').value = "";
+        document.getElementById('dobDay').value = "";
+        monthSel.value = "";
+        yearSel.value = "";
+        document.getElementById('confirmBox').classList.add('hidden');
+      } catch (e) {
+        alert("บันทึกไม่สำเร็จ: " + e.message);
+      }
+    };
+
+    document.getElementById('btnCancelSave').onclick = () => {
+      document.getElementById('confirmBox').classList.add('hidden');
+    };
+  </script>
+</body>
+</html>
